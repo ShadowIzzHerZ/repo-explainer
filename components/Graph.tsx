@@ -50,6 +50,7 @@ export default function Graph({ nodes, links, starts, selected, onSelect }: {
   const pt = (e: React.PointerEvent) => ({ px: e.clientX, py: e.clientY });
 
   return (
+    <div className="relative">
     <svg
       viewBox={`0 0 ${W} ${H}`}
       className="w-full rounded-lg border border-neutral-800 bg-neutral-950 touch-none"
@@ -77,6 +78,8 @@ export default function Graph({ nodes, links, starts, selected, onSelect }: {
             <g key={n.id} transform={`translate(${n.x},${n.y})`} opacity={lit(n.id) ? 1 : 0.15} className="cursor-pointer"
               onPointerDown={(e) => { e.stopPropagation(); drag.current = { id: n.id, ...pt(e) }; }}
               onClick={() => onSelect(n.id)} onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover(null)}>
+              <circle r={r + 8} fill="transparent" />
+              <title>{n.id}</title>
               {starts.has(n.id) && <circle r={r + 5} fill="none" stroke="#facc15" strokeWidth={2} />}
               <circle r={r} fill={`hsl(${hue(n.group)} 65% 55%)`} stroke={selected === n.id ? "#fff" : "none"} strokeWidth={2} />
               {(lit(n.id) && focus) || n.deg > 6 ? <text y={-r - 4} textAnchor="middle" fontSize={10 * ks} fill="#e5e5e5">{n.id.split("/").pop()}</text> : null}
@@ -85,5 +88,11 @@ export default function Graph({ nodes, links, starts, selected, onSelect }: {
         })}
       </g>
     </svg>
+    <div className="pointer-events-none absolute bottom-2 left-2 flex max-w-[80%] flex-wrap gap-x-3 gap-y-1 text-[11px] text-neutral-400">
+      {[...new Set(nodes.map((n) => n.group))].slice(0, 8).map((g) => (
+        <span key={g} className="flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-full" style={{ background: `hsl(${hue(g)} 65% 55%)` }} />{g}</span>
+      ))}
+    </div>
+    </div>
   );
 }

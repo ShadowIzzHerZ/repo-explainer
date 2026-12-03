@@ -8,6 +8,8 @@ import { ask, type Msg, type Provider } from "@/lib/llm";
 
 type Analysis = { summary: string; architecture: string; startingPoints: { path: string; why: string }[] };
 
+const EXAMPLES = ["sindresorhus/ky", "pallets/flask", "expressjs/express"];
+
 const KEY_LINKS: Record<Provider, string> = {
   gemini: "https://aistudio.google.com/apikey",
   grok: "https://console.x.ai",
@@ -101,23 +103,39 @@ export default function Home() {
         <p className="text-sm text-neutral-400">Paste a public GitHub link. Get an explanation, a file map, where to start, and chat.</p>
       </header>
 
-      <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); analyze(); }}>
-        <input className={`${input$} min-w-72 flex-1`} placeholder="https://github.com/owner/repo" value={url} onChange={(e) => setUrl(e.target.value)} />
-        <select className={input$} value={provider} onChange={(e) => { setProvider(e.target.value as Provider); try { localStorage.setItem("provider", e.target.value); } catch {} }}>
-          <option value="gemini">Gemini</option>
-          <option value="grok">Grok</option>
-        </select>
-        <input className={`${input$} w-64`} type="password" placeholder={`${provider === "gemini" ? "Gemini" : "Grok"} API key`} value={key} onChange={(e) => setKey(e.target.value)} />
-        <button disabled={busy || !url} className="rounded-md bg-white px-4 py-2 text-sm font-medium text-black disabled:opacity-40">Analyze</button>
-        <input className={`${input$} w-full sm:w-64`} type="password" placeholder="GitHub token (optional)" value={ghToken}
-          onChange={(e) => { setGhToken(e.target.value); try { localStorage.setItem("gh-token", e.target.value); } catch {} }} />
-        <p className="w-full text-xs text-neutral-500">
-          A GitHub token (no scopes needed) lifts the limit from 60 to 5,000 requests/hour. Keys stay in this browser; your model key is forwarded only to {provider === "gemini" ? "Google" : "xAI"}. Get one at{" "}
-          <a className="underline" href={KEY_LINKS[provider]} target="_blank" rel="noreferrer">{KEY_LINKS[provider].replace("https://", "")}</a>.
-        </p>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); analyze(); }}>
+        <div className="flex gap-2">
+          <input className={`${input$} flex-1 py-3 text-base`} placeholder="https://github.com/owner/repo" value={url} onChange={(e) => setUrl(e.target.value)} />
+          <button disabled={busy || !url} className="rounded-md bg-white px-6 text-sm font-medium text-black disabled:opacity-40">{busy ? "Working…" : "Analyze"}</button>
+        </div>
+        {!repo && (
+          <p className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
+            Try:
+            {EXAMPLES.map((e) => (
+              <button type="button" key={e} onClick={() => setUrl(`https://github.com/${e}`)} className="rounded-full border border-neutral-800 px-2.5 py-1 text-neutral-300 hover:border-neutral-500">{e}</button>
+            ))}
+          </p>
+        )}
+        <details open={!key} className="rounded-md border border-neutral-800 text-sm">
+          <summary className="cursor-pointer px-3 py-2 text-neutral-300">Settings <span className="text-neutral-500">· {provider === "gemini" ? "Gemini" : "Grok"}{key ? " key set" : " key needed"}</span></summary>
+          <div className="flex flex-wrap gap-2 border-t border-neutral-800 p-3">
+            <select className={input$} value={provider} onChange={(e) => { setProvider(e.target.value as Provider); try { localStorage.setItem("provider", e.target.value); } catch {} }}>
+              <option value="gemini">Gemini</option>
+              <option value="grok">Grok</option>
+            </select>
+            <input className={`${input$} w-64`} type="password" placeholder={`${provider === "gemini" ? "Gemini" : "Grok"} API key`} value={key} onChange={(e) => setKey(e.target.value)} />
+            <input className={`${input$} w-64`} type="password" placeholder="GitHub token (optional)" value={ghToken}
+              onChange={(e) => { setGhToken(e.target.value); try { localStorage.setItem("gh-token", e.target.value); } catch {} }} />
+            <p className="w-full text-xs text-neutral-500">
+              Keys stay in this browser; your model key is forwarded only to {provider === "gemini" ? "Google" : "xAI"}. Get one at{" "}
+              <a className="underline" href={KEY_LINKS[provider]} target="_blank" rel="noreferrer">{KEY_LINKS[provider].replace("https://", "")}</a>.
+              A GitHub token (no scopes) lifts the limit from 60 to 5,000 requests/hour.
+            </p>
+          </div>
+        </details>
       </form>
 
-      {status && <p className="text-sm text-neutral-400">{status}</p>}
+      {status && <p className="flex items-center gap-2 text-sm text-neutral-400"><span className="h-3 w-3 animate-spin rounded-full border-2 border-neutral-600 border-t-white" />{status}</p>}
       {error && <p className="rounded-md border border-red-900 bg-red-950 p-3 text-sm text-red-300">{error}</p>}
 
       {repo && graph && (
@@ -134,6 +152,19 @@ export default function Home() {
               <h2 className="text-lg font-medium">File map <span className="text-xs font-normal text-neutral-500">{graph.nodes.length} connected files · yellow ring = start here · drag, scroll to zoom, click to select</span></h2>
               {graph.nodes.length ? <Graph nodes={graph.nodes} links={graph.links} starts={starts} selected={selected} onSelect={setSelected} />
                 : <p className="text-sm text-neutral-500">No import links found for this language.</p>}
+              {selected && (() => {
+                const out = graph.links.filter((l) => l.source === selected).map((l) => l.target);
+                const inn = graph.links.filter((l) => l.target === selected).map((l) => l.source);
+                const list = (title: string, ids: string[]) => (
+                  <div><h3 className="mb-1 text-xs uppercase tracking-wide text-neutral-500">{title} ({ids.length})</h3>
+                    {ids.length ? ids.map((id) => <button key={id} onClick={() => setSelected(id)} className="block truncate font-mono text-xs text-neutral-300 hover:text-white hover:underline">{id}</button>) : <span className="text-xs text-neutral-600">none</span>}
+                  </div>);
+                return (
+                  <div className="grid gap-4 rounded-md border border-neutral-800 p-3 sm:grid-cols-2">
+                    <p className="col-span-full font-mono text-sm text-yellow-300">{selected}</p>
+                    {list("Imports", out)}{list("Imported by", inn)}
+                  </div>);
+              })()}
               {repo.truncated && <p className="text-xs text-neutral-500">Large repo: analyzed the first 150 files only.</p>}
             </section>
             {analysis && (
