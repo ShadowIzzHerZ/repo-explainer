@@ -33,7 +33,8 @@ export function buildGraph(files: RepoFile[]) {
         else if (spec.startsWith("@/") || spec.startsWith("~/")) cands = [spec.slice(2), "src/" + spec.slice(2)];
         else if (spec.startsWith("src/")) cands = [spec];
         for (const c of cands) {
-          const hit = find(c, EXT);
+          // TS ESM projects import "./x.js" for a file that is really x.ts
+          const hit = find(c, EXT) ?? find(c.replace(/\.[mc]?jsx?$/, ""), EXT);
           if (hit) { add(f.path, hit); break; }
         }
       }
