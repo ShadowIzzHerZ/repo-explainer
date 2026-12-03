@@ -14,8 +14,21 @@ export function parseRepoUrl(url: string) {
 
 const auth = (token?: string): HeadersInit => (token ? { Authorization: `Bearer ${token}` } : {});
 
+// Retry network failures and 5xx; never 4xx (rate limit / not found won't fix itself).
+async function fetchRetry(url: string, init?: RequestInit, tries = 3): Promise<Response> {
+  for (let i = 0; ; i++) {
+    try {
+      const r = await fetch(url, init);
+      if (r.status < 500 || i >= tries - 1) return r;
+    } catch (e) {
+      if (i >= tries - 1) throw e;
+    }
+    await new Promise((res) => setTimeout(res, 600 * 2 ** i));
+  }
+}
+
 async function gh(url: string, token?: string) {
-  const r = await fetch(url, { headers: auth(token) });
+  const r = await fetchRetry(url, { headers: auth(token) });
   if (r.status === 403 || r.status === 429) throw new Error("GitHub rate limit hit (60 req/hr without a token). Add a GitHub token or try later.");
   if (r.status === 401) throw new Error("GitHub token rejected");
   if (r.status === 404) throw new Error("Repo not found or private");
@@ -40,7 +53,7 @@ export async function loadRepo(url: string, token: string, onProgress?: (s: stri
     onProgress?.(`Downloading files ${Math.min(i + 12, picked.length)}/${picked.length}…`);
     const chunk = await Promise.all(
       picked.slice(i, i + 12).map(async (f) => {
-        const r = await fetch(`https://raw.githubusercontent.com/${owner}/${name}/${branch}/${f.path}`, { headers: auth(token) });
+        const r = await fetchRetry(`https://raw.githubusercontent.com/${owner}/${name}/${branch}/${f.path}`, { headers: auth(token) });
         return r.ok ? { path: f.path, content: await r.text() } : null;
       }),
     );
