@@ -12,20 +12,23 @@ export function parseRepoUrl(url: string) {
   return { owner: m[1], name: m[2].replace(/\.git$/, "") };
 }
 
-async function gh(url: string) {
-  const r = await fetch(url);
-  if (r.status === 403 || r.status === 429) throw new Error("GitHub rate limit hit (60 req/hr unauthenticated). Try again later.");
+const auth = (token?: string): HeadersInit => (token ? { Authorization: `Bearer ${token}` } : {});
+
+async function gh(url: string, token?: string) {
+  const r = await fetch(url, { headers: auth(token) });
+  if (r.status === 403 || r.status === 429) throw new Error("GitHub rate limit hit (60 req/hr without a token). Add a GitHub token or try later.");
+  if (r.status === 401) throw new Error("GitHub token rejected");
   if (r.status === 404) throw new Error("Repo not found or private");
   if (!r.ok) throw new Error(`GitHub error ${r.status}`);
   return r.json();
 }
 
-export async function loadRepo(url: string, onProgress?: (s: string) => void): Promise<Repo> {
+export async function loadRepo(url: string, token: string, onProgress?: (s: string) => void): Promise<Repo> {
   const { owner, name } = parseRepoUrl(url);
   onProgress?.("Reading repo…");
-  const meta = await gh(`https://api.github.com/repos/${owner}/${name}`);
+  const meta = await gh(`https://api.github.com/repos/${owner}/${name}`, token);
   const branch: string = meta.default_branch;
-  const tree = await gh(`https://api.github.com/repos/${owner}/${name}/git/trees/${branch}?recursive=1`);
+  const tree = await gh(`https://api.github.com/repos/${owner}/${name}/git/trees/${branch}?recursive=1`, token);
   const all = (tree.tree as { path: string; type: string; size?: number }[]).filter(
     (n) => n.type === "blob" && CODE.test(n.path) && !SKIP.test(n.path) && (n.size ?? 0) <= MAX_BYTES,
   );
@@ -37,7 +40,7 @@ export async function loadRepo(url: string, onProgress?: (s: string) => void): P
     onProgress?.(`Downloading files ${Math.min(i + 12, picked.length)}/${picked.length}…`);
     const chunk = await Promise.all(
       picked.slice(i, i + 12).map(async (f) => {
-        const r = await fetch(`https://raw.githubusercontent.com/${owner}/${name}/${branch}/${f.path}`);
+        const r = await fetch(`https://raw.githubusercontent.com/${owner}/${name}/${branch}/${f.path}`, { headers: auth(token) });
         return r.ok ? { path: f.path, content: await r.text() } : null;
       }),
     );

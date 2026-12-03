@@ -17,6 +17,7 @@ export default function Home() {
   const [url, setUrl] = useState("");
   const [provider, setProvider] = useState<Provider>("gemini");
   const [keys, setKeys] = useState<Record<Provider, string>>({ gemini: "", grok: "" });
+  const [ghToken, setGhToken] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [repo, setRepo] = useState<Repo | null>(null);
@@ -30,6 +31,7 @@ export default function Home() {
   useEffect(() => {
     try {
       setKeys({ gemini: localStorage.getItem("key-gemini") ?? "", grok: localStorage.getItem("key-grok") ?? "" });
+      setGhToken(localStorage.getItem("gh-token") ?? "");
       setProvider((localStorage.getItem("provider") as Provider) ?? "gemini");
     } catch {}
   }, []);
@@ -57,7 +59,7 @@ export default function Home() {
     if (!key) return setError(`Paste your ${provider === "gemini" ? "Gemini" : "Grok"} API key first.`);
     try {
       setBusy(true);
-      const r = await loadRepo(url, setStatus);
+      const r = await loadRepo(url, ghToken, setStatus);
       const g = buildGraph(r.files);
       setRepo(r);
       setStatus("Asking the model…");
@@ -107,8 +109,10 @@ export default function Home() {
         </select>
         <input className={`${input$} w-64`} type="password" placeholder={`${provider === "gemini" ? "Gemini" : "Grok"} API key`} value={key} onChange={(e) => setKey(e.target.value)} />
         <button disabled={busy || !url} className="rounded-md bg-white px-4 py-2 text-sm font-medium text-black disabled:opacity-40">Analyze</button>
+        <input className={`${input$} w-full sm:w-64`} type="password" placeholder="GitHub token (optional)" value={ghToken}
+          onChange={(e) => { setGhToken(e.target.value); try { localStorage.setItem("gh-token", e.target.value); } catch {} }} />
         <p className="w-full text-xs text-neutral-500">
-          Your key stays in this browser and is forwarded only to {provider === "gemini" ? "Google" : "xAI"}. Get one at{" "}
+          Keys stay in this browser. A GitHub token (no scopes needed) lifts the limit from 60 to 5,000 requests/hour. Your key stays in this browser and is forwarded only to {provider === "gemini" ? "Google" : "xAI"}. Get one at{" "}
           <a className="underline" href={KEY_LINKS[provider]} target="_blank" rel="noreferrer">{KEY_LINKS[provider].replace("https://", "")}</a>.
         </p>
       </form>
