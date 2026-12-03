@@ -112,7 +112,7 @@ export default function Home() {
         <input className={`${input$} w-full sm:w-64`} type="password" placeholder="GitHub token (optional)" value={ghToken}
           onChange={(e) => { setGhToken(e.target.value); try { localStorage.setItem("gh-token", e.target.value); } catch {} }} />
         <p className="w-full text-xs text-neutral-500">
-          Keys stay in this browser. A GitHub token (no scopes needed) lifts the limit from 60 to 5,000 requests/hour. Your key stays in this browser and is forwarded only to {provider === "gemini" ? "Google" : "xAI"}. Get one at{" "}
+          A GitHub token (no scopes needed) lifts the limit from 60 to 5,000 requests/hour. Keys stay in this browser; your model key is forwarded only to {provider === "gemini" ? "Google" : "xAI"}. Get one at{" "}
           <a className="underline" href={KEY_LINKS[provider]} target="_blank" rel="noreferrer">{KEY_LINKS[provider].replace("https://", "")}</a>.
         </p>
       </form>
