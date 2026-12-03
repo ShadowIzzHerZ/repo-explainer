@@ -21,11 +21,18 @@ export default function Graph({ nodes, links, starts, selected, onSelect }: {
 
   useEffect(() => {
     const s = forceSimulation(sim.n)
-      .force("link", forceLink(sim.l).id((d) => (d as GNode).id).distance(60))
-      .force("charge", forceManyBody().strength(-120))
+      .force("link", forceLink(sim.l).id((d) => (d as GNode).id).distance(70))
+      .force("charge", forceManyBody().strength(-260))
       .force("center", forceCenter(W / 2, H / 2))
       .force("collide", forceCollide<GNode>().radius((d) => 6 + Math.sqrt(d.deg) * 2.5))
-      .on("tick", () => tick((t) => t + 1));
+      .stop();
+    s.tick(300); // settle synchronously so the map appears fitted at once
+    const xs = sim.n.map((n) => n.x!), ys = sim.n.map((n) => n.y!);
+    const w = Math.max(...xs) - Math.min(...xs) + 80, h = Math.max(...ys) - Math.min(...ys) + 80;
+    const k = Math.min(2, W / w, H / h);
+    const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+    setView({ k, x: W / 2 - cx * k, y: H / 2 - cy * k });
+    tick((t) => t + 1);
     return () => { s.stop(); };
   }, [sim]);
 
@@ -37,6 +44,7 @@ export default function Graph({ nodes, links, starts, selected, onSelect }: {
     }
     return m;
   }, [links]);
+  const ks = Math.max(1, 0.9 / view.k); // keep nodes legible when the fit zooms out
   const focus = hover ?? selected;
   const lit = (id: string) => !focus || id === focus || nb.get(focus)?.has(id);
   const pt = (e: React.PointerEvent) => ({ px: e.clientX, py: e.clientY });
@@ -51,27 +59,27 @@ export default function Graph({ nodes, links, starts, selected, onSelect }: {
         const d = drag.current; if (!d) return;
         const dx = (e.clientX - d.px) / view.k, dy = (e.clientY - d.py) / view.k;
         drag.current = pt(e);
-        if (d.id) { const n = sim.n.find((x) => x.id === d.id)!; n.fx = (n.fx ?? n.x!) + dx; n.fy = (n.fy ?? n.y!) + dy; tick((t) => t + 1); }
+        if (d.id) { const n = sim.n.find((x) => x.id === d.id)!; n.x! += dx; n.y! += dy; tick((t) => t + 1); }
         else setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
       }}
-      onPointerUp={() => { const d = drag.current; if (d?.id) { const n = sim.n.find((x) => x.id === d.id)!; n.fx = n.fy = null; } drag.current = null; }}
+      onPointerUp={() => (drag.current = null)}
       onPointerLeave={() => (drag.current = null)}
     >
       <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
         {sim.l.map((l, i) => {
           const s = l.source as unknown as GNode, t = l.target as unknown as GNode;
           const on = !focus || s.id === focus || t.id === focus;
-          return <line key={i} x1={s.x} y1={s.y} x2={t.x} y2={t.y} stroke="#6b7280" strokeOpacity={on ? 0.5 : 0.07} />;
+          return <line key={i} x1={s.x} y1={s.y} x2={t.x} y2={t.y} stroke="#6b7280" strokeOpacity={on ? 0.6 : 0.07} strokeWidth={ks} />;
         })}
         {sim.n.map((n) => {
-          const r = 4 + Math.sqrt(n.deg) * 2.5;
+          const r = (4 + Math.sqrt(n.deg) * 2.5) * ks;
           return (
             <g key={n.id} transform={`translate(${n.x},${n.y})`} opacity={lit(n.id) ? 1 : 0.15} className="cursor-pointer"
               onPointerDown={(e) => { e.stopPropagation(); drag.current = { id: n.id, ...pt(e) }; }}
               onClick={() => onSelect(n.id)} onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover(null)}>
               {starts.has(n.id) && <circle r={r + 5} fill="none" stroke="#facc15" strokeWidth={2} />}
               <circle r={r} fill={`hsl(${hue(n.group)} 65% 55%)`} stroke={selected === n.id ? "#fff" : "none"} strokeWidth={2} />
-              {(lit(n.id) && focus) || n.deg > 6 ? <text y={-r - 4} textAnchor="middle" fontSize={10} fill="#e5e5e5">{n.id.split("/").pop()}</text> : null}
+              {(lit(n.id) && focus) || n.deg > 6 ? <text y={-r - 4} textAnchor="middle" fontSize={10 * ks} fill="#e5e5e5">{n.id.split("/").pop()}</text> : null}
             </g>
           );
         })}

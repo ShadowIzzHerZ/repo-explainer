@@ -123,7 +123,7 @@ export default function Home() {
               <section className="space-y-3">
                 <h2 className="text-lg font-medium">What it does</h2>
                 <p className="text-sm leading-relaxed text-neutral-300">{analysis.summary}</p>
-                <div className="prose prose-invert max-w-none text-sm"><ReactMarkdown>{analysis.architecture}</ReactMarkdown></div>
+                <div className="md text-sm text-neutral-300"><ReactMarkdown>{analysis.architecture}</ReactMarkdown></div>
               </section>
             )}
             <section className="space-y-2">
@@ -160,7 +160,7 @@ export default function Home() {
               {chat.map((m, i) => (
                 <div key={i} className={m.role === "user" ? "text-right" : ""}>
                   <div className={`inline-block max-w-full rounded-lg px-3 py-2 text-left ${m.role === "user" ? "bg-neutral-700" : "bg-neutral-900"}`}>
-                    <ReactMarkdown>{m.content}</ReactMarkdown>
+                    <div className="md"><ReactMarkdown>{m.content}</ReactMarkdown></div>
                   </div>
                 </div>
               ))}
